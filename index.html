@@ -78,6 +78,9 @@ input,select,textarea{width:100%;min-height:50px;border:1.5px solid transparent;
 input:focus,select:focus,textarea:focus{outline:none;border-color:var(--acc);background:var(--card);box-shadow:0 0 0 4px light-dark(rgb(31 111 229/.12),rgb(91 157 255/.18))}
 input[type=file]{padding:12px;min-height:0}
 textarea{min-height:76px}
+input[type=datetime-local]{-webkit-appearance:none;appearance:none;display:block;min-width:0;max-width:100%;text-align:left}
+input[type=datetime-local]::-webkit-date-and-time-value{text-align:left;margin:0}
+input[type=datetime-local]::-webkit-datetime-edit{padding:0}
 .seg{position:relative;display:grid;grid-template-columns:1fr 1fr;background:var(--soft);border-radius:16px;padding:4px;margin-bottom:16px}
 .seg::before{content:"";position:absolute;top:4px;bottom:4px;left:4px;width:calc(50% - 4px);background:var(--card);border-radius:12px;box-shadow:0 2px 8px rgb(11 26 51/.12);transition:transform .3s var(--ease)}
 .seg[data-t=cost]::before{transform:translateX(100%)}
@@ -162,8 +165,8 @@ dialog::backdrop{background:rgb(7 13 26/.55)}
     </div>
     <div class="grid">
       <div class="full"><label for="fCar">Car</label><select id="fCar" required></select></div>
-      <div><label for="fDate">Date and time</label><input id="fDate" type="datetime-local" required></div>
-      <div><label for="fOdo">Odometer (km)</label><input id="fOdo" type="number" inputmode="decimal" step="any" min="0" placeholder="e.g. 48230"></div>
+      <div class="full"><label for="fDate">Date and time</label><input id="fDate" type="datetime-local" required></div>
+      <div class="full"><label for="fOdo">Odometer (km)</label><input id="fOdo" type="number" inputmode="decimal" step="any" min="0" placeholder="e.g. 48230"></div>
 
       <div class="fuel"><label for="fLitres">Litres</label><input id="fLitres" type="number" inputmode="decimal" step="0.01" min="0"></div>
       <div class="fuel"><label for="fPpl">Price per litre (R)</label><input id="fPpl" type="number" inputmode="decimal" step="0.01" min="0" placeholder="e.g. 22.45"></div>
