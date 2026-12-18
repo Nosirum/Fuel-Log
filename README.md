@@ -1,5 +1,7 @@
 # Fuel log
 
+**Open the app:** https://nosirum.github.io/Fuel-Log/
+
 A simple fuel and car-cost tracker that runs in your phone's browser. There are no accounts or ads, and your data stays on your phone.
 
 - Log refuels: date, odometer, litres, price per litre and total. Fill in any two of the last three and it works out the third.
