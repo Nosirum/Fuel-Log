@@ -1,5 +1,5 @@
 // Offline support: the page is fetched fresh when online, and served from the cache when not.
-const CACHE = 'fuel-log-v2';
+const CACHE = 'fuel-log-v3';
 const CORE = ['./', 'index.html', 'manifest.json', 'icon.svg', 'icon-192.png', 'icon-512.png', 'icon-180.png'];
 self.addEventListener('install', e => e.waitUntil(caches.open(CACHE).then(c => c.addAll(CORE)).then(() => self.skipWaiting())));
 self.addEventListener('activate', e => e.waitUntil(

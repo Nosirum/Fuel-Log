@@ -176,8 +176,7 @@ dialog::backdrop{background:rgb(7 13 26/.55)}
       <div class="fuel"><label class="chk"><input id="fMissed" type="checkbox"> Missed a previous fill-up</label></div>
 
       <div class="full fuel"><label for="fStation">Fuel station</label>
-        <input id="fStation" list="stationList" placeholder="e.g. Engen, Main Rd">
-        <datalist id="stationList"></datalist>
+        <input id="fStation" placeholder="e.g. Engen, Main Rd" autocomplete="off" autocapitalize="words" enterkeyhint="done">
         <div class="stations" id="nearby"></div>
       </div>
       <div class="full"><label for="fGeo">Location (lat, long)</label>
@@ -417,8 +416,7 @@ function drawTrend(){
 }
 const trendRO=new ResizeObserver(()=>{if(S.view==='stats')drawTrend()});trendRO.observe($('trend'));
 function stationsKnown(){const m={};for(const e of S.entries){if(e.type==='fuel'&&e.station){const s=m[e.station]=m[e.station]||{name:e.station,n:0};s.n++;if(e.lat!=null){s.lat=e.lat;s.lon=e.lon}}}return Object.values(m)}
-function renderStations(){$('stationList').innerHTML=stationsKnown().map(s=>`<option value="${esc(s.name)}"></option>`).join('')}
-function render(){renderCars();renderPump();renderStations();if(S.view==='log')renderLog();if(S.view==='stats')renderStats()}
+function render(){renderCars();renderPump();if(S.view==='log')renderLog();if(S.view==='stats')renderStats()}
 
 /* ---------- navigation ---------- */
 function go(v){
@@ -452,7 +450,7 @@ function openForm(e){
   if(e?.cat&&![...$('fCat').options].some(o=>o.value===e.cat))$('fCat').add(new Option(e.cat));
   $('fCat').value=e?.cat||'Service';$('fNote').value=e?.note||'';
   $('delBtn').hidden=!e;$('saveBtn').textContent=e?'Save changes':'Save';
-  $('geoHint').textContent='';$('nearby').innerHTML='';
+  $('geoHint').textContent='';$('nearby').innerHTML='';here=null;autoSt=false;
   setType(e?.type||'fuel');
   const last=carEntries($('fCar').value).filter(x=>x.odo!=null).pop();
   $('fOdo').placeholder=last?'Last: '+Math.round(last.odo).toLocaleString(LOC):'e.g. 48 230';
@@ -474,13 +472,25 @@ function parseGeo(s){
   if(!m)return null;const lat=+m[1],lon=+m[2];return Math.abs(lat)<=90&&Math.abs(lon)<=180?{lat:+lat.toFixed(6),lon:+lon.toFixed(6)}:null;
 }
 const hav=(a,b)=>{const R=6371,r=x=>x*Math.PI/180,dl=r(b.lat-a.lat),dn=r(b.lon-a.lon);const h=Math.sin(dl/2)**2+Math.cos(r(a.lat))*Math.cos(r(b.lat))*Math.sin(dn/2)**2;return 2*R*Math.asin(Math.sqrt(h))};
-function suggestNearby(p){
-  const near=stationsKnown().filter(s=>s.lat!=null).map(s=>({...s,d:hav(p,s)})).filter(s=>s.d<2).sort((a,b)=>a.d-b.d).slice(0,5);
-  $('nearby').innerHTML=near.map(s=>`<button type="button" data-st="${esc(s.name)}">${esc(s.name)} · ${s.d<1?Math.round(s.d*1000)+' m':fx(s.d,1)+' km'}</button>`).join('');
-  if(near[0]&&near[0].d<0.25&&!$('fStation').value)$('fStation').value=near[0].name;
+// Station suggestions: stations near the GPS position, or ones whose name matches what is typed.
+let here=null,autoSt=false;
+function chips(list){$('nearby').innerHTML=list.map(s=>`<button type="button" data-st="${esc(s.name)}">${esc(s.name)}${s.d!=null?' · '+(s.d<1?Math.round(s.d*1000)+' m':fx(s.d,1)+' km'):''}</button>`).join('')}
+function suggestTyped(){
+  const q=$('fStation').value.trim().toLowerCase(),all=stationsKnown();
+  if(!q){if(here)suggestNearby(here,true);else chips(all.sort((a,b)=>b.n-a.n).slice(0,5));return}
+  chips(all.filter(s=>s.name.toLowerCase().includes(q)&&s.name.toLowerCase()!==q).sort((a,b)=>b.n-a.n).slice(0,5));
 }
-$('nearby').addEventListener('click',e=>{const b=e.target.closest('[data-st]');if(b)$('fStation').value=b.dataset.st});
-$('fStation').addEventListener('change',()=>{const s=stationsKnown().find(x=>x.name===$('fStation').value);if(s&&s.lat!=null&&!$('fGeo').value)$('fGeo').value=`${s.lat}, ${s.lon}`});
+function suggestNearby(p,noFill){
+  here=p;
+  const near=stationsKnown().filter(s=>s.lat!=null).map(s=>({...s,d:hav(p,s)})).filter(s=>s.d<2).sort((a,b)=>a.d-b.d).slice(0,5);
+  chips(near);
+  if(!noFill&&near[0]&&near[0].d<0.25&&!$('fStation').value.trim()){$('fStation').value=near[0].name;autoSt=true}
+}
+$('nearby').addEventListener('click',e=>{const b=e.target.closest('[data-st]');if(!b)return;$('fStation').value=b.dataset.st;autoSt=false;stGeo();$('nearby').innerHTML=''});
+$('fStation').addEventListener('focus',()=>{if(autoSt)$('fStation').select();if(!$('nearby').innerHTML)suggestTyped()});
+$('fStation').addEventListener('input',()=>{autoSt=false;suggestTyped()});
+$('fStation').addEventListener('change',stGeo);
+function stGeo(){const s=stationsKnown().find(x=>x.name===$('fStation').value);if(s&&s.lat!=null&&!$('fGeo').value)$('fGeo').value=`${s.lat}, ${s.lon}`}
 $('gpsBtn').addEventListener('click',()=>{
   const h=$('geoHint');
   if(!navigator.geolocation){h.textContent='This browser has no GPS access. Paste a map link or coordinates instead.';return}
@@ -496,6 +506,9 @@ $('fGeo').addEventListener('change',()=>{const p=parseGeo($('fGeo').value);if(p)
 $('cancelBtn').onclick=()=>go('log');
 $('f').addEventListener('submit',async ev=>{
   ev.preventDefault();
+  // Close the keyboard first so a word still being typed is committed to the field.
+  if(document.activeElement&&document.activeElement!==document.body)document.activeElement.blur();
+  await new Promise(r=>setTimeout(r,50));
   const fuel=S.type==='fuel';
   if(fuel)calc();
   const geo=parseGeo($('fGeo').value);
@@ -511,7 +524,7 @@ $('f').addEventListener('submit',async ev=>{
   const prev=carEntries(e.car).filter(x=>x.id!==e.id&&x.odo!=null&&x.date<e.date).pop();
   if(e.odo!=null&&prev&&e.odo<prev.odo&&!S.confirmOdo){S.confirmOdo=true;toast('Odometer is lower than the previous entry ('+Math.round(prev.odo)+'). Tap Save again to keep it.');return}
   S.confirmOdo=false;
-  try{await store.put('entries',e);buzz();toast(S.edit?'Entry updated':'Saved');S.car=S.car==='*'?'*':e.car;go('log')}
+  try{await store.put('entries',e);buzz();toast((S.edit?'Entry updated':'Saved')+(e.station?' · '+e.station:''));S.car=S.car==='*'?'*':e.car;go('log')}
   catch(err){toast(err?.code==='quota_exceeded'?'Storage is full. Delete old entries to make room.':'Couldn\'t save. Check your connection and try again.')}
 });
 $('delBtn').onclick=()=>ask('Delete this entry?',async()=>{const e=S.edit;await store.del('entries',e.id);go('log');toast('Entry deleted',async()=>{await store.put('entries',e)})});
