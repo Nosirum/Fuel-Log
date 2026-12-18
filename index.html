@@ -1,0 +1,656 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Fuel log</title>
+<meta name="claude:search" content="A phone-friendly fuel and car cost tracker for several cars. Log each refuel with litres, odometer, price per litre and the fuel station's name and GPS position, plus other costs such as servicing, insurance and parking. It shows fuel economy, cost per mile and monthly spending under a red fuel-pump style readout. It can import Fuelio backups and its own CSV exports. Similar to Fuelio, Drivvo or a fuel diary.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<meta name="theme-color" content="#c8241b">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Fuel log">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;
+--bg:light-dark(#eceef0,#111315);--card:light-dark(#fff,#1b1e21);--ink:light-dark(#15181b,#eef0f2);--mute:light-dark(#5d656d,#9aa3ab);
+--line:light-dark(#d9dde1,#2c3136);--red:light-dark(#c8241b,#a81e17);--redk:light-dark(#9e1a13,#7d140f);--lcd:#ffd23f;--blue:light-dark(#1757c2,#7aa7ff);--ok:light-dark(#1d7a45,#5cc98b)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Barlow,system-ui,sans-serif;overflow-x:clip;display:flex;flex-direction:column}
+h1,h2,h3,.num{font-family:"Barlow Condensed",Barlow,sans-serif;font-weight:700;line-height:1.05;margin:0}
+button,input,select,textarea{font:inherit;font-size:16px;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+header{background:var(--red);color:#fff;padding:10px max(16px,env(safe-area-inset-left)) 0;}
+.top{display:flex;align-items:center;gap:10px;max-width:1000px;margin:0 auto}
+.top h1{font-size:30px;flex:1}
+.top select{background:var(--redk);color:#fff;border:0;border-radius:10px;padding:0 12px;min-height:44px;max-width:55vw}
+.pump{max-width:1000px;margin:12px auto 0;background:#141414;border-radius:14px 14px 0 0;padding:14px 16px 16px;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;border:4px solid #2b2b2b;border-bottom:0}
+.pump div{background:#0b0b0b;border-radius:8px;padding:8px 10px;box-shadow:inset 0 2px 6px #000}
+.pump small{display:block;color:#bbb;font-size:13px}
+.pump b{display:block;font-family:"Barlow Condensed",sans-serif;font-size:clamp(26px,7vw,44px);color:var(--lcd);letter-spacing:.02em;text-shadow:0 0 10px #ffd23f55;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pump div:first-child b{color:#fff;text-shadow:none}
+main{flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch}
+.wrap{max-width:1000px;margin:0 auto;padding:16px max(16px,env(safe-area-inset-left)) 110px}
+nav{position:fixed;left:0;right:0;bottom:0;background:var(--card);border-top:1px solid var(--line);display:flex;justify-content:center;padding-bottom:env(safe-area-inset-bottom);z-index:5}
+nav button{flex:1;max-width:200px;background:none;border:0;min-height:58px;color:var(--mute);font-weight:600;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font-size:14px}
+nav button svg{width:24px;height:24px}
+nav button[aria-current=true]{color:var(--red)}
+nav .add{color:#fff}
+nav .add span{background:var(--red);border-radius:50%;width:52px;height:52px;display:grid;place-items:center;margin-top:-22px;box-shadow:0 4px 12px #0004}
+nav .add svg{width:28px;height:28px}
+.view[hidden]{display:none}
+.row{display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+.card{background:var(--card);border-radius:14px;padding:16px;margin-bottom:12px;border:1px solid var(--line)}
+.list{list-style:none;margin:0;padding:0}
+.list li{background:var(--card);border:1px solid var(--line);border-radius:12px;margin-bottom:8px}
+.list button.ent{all:unset;display:grid;grid-template-columns:44px minmax(0,1fr) auto;gap:12px;align-items:center;padding:12px 14px;width:100%;box-sizing:border-box;cursor:pointer;border-radius:12px}
+.list button.ent:focus-visible{outline:3px solid var(--blue)}
+.ic{width:44px;height:44px;border-radius:10px;display:grid;place-items:center;background:var(--red);color:#fff}
+.ic.cost{background:var(--blue);color:light-dark(#fff,#111)}
+.ic svg{width:24px;height:24px}
+.ent .t{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ent .s{color:var(--mute);font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ent .r{text-align:right}
+.ent .r .num{font-size:24px}
+.month{display:flex;justify-content:space-between;color:var(--mute);font-size:14px;margin:18px 4px 8px;font-weight:600}
+.empty{text-align:center;padding:40px 16px;color:var(--mute)}
+.empty h2{color:var(--ink);font-size:28px;margin-bottom:8px}
+form .grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.full{grid-column:1/-1}
+label{display:block;font-size:14px;font-weight:600;color:var(--mute);margin-bottom:4px}
+input,select,textarea{width:100%;min-height:46px;border:1px solid var(--line);border-radius:10px;background:var(--bg);padding:8px 12px}
+textarea{min-height:70px}
+.seg{display:flex;background:var(--bg);border-radius:12px;padding:4px;gap:4px;margin-bottom:14px}
+.seg button{flex:1;min-height:44px;border:0;border-radius:9px;background:none;font-weight:600;color:var(--mute)}
+.seg button[aria-pressed=true]{background:var(--card);color:var(--ink);box-shadow:0 1px 3px #0002}
+.chk{display:flex;align-items:center;gap:10px;min-height:44px;font-weight:600;color:var(--ink)}
+.chk input{width:22px;height:22px;min-height:0}
+.btn{min-height:46px;border-radius:10px;border:1px solid var(--line);background:var(--card);padding:0 16px;font-weight:600}
+.btn.pri{background:var(--red);border-color:var(--red);color:#fff}
+.btn.del{color:var(--red)}
+.btn.sm{min-height:44px;padding:0 12px;font-size:15px}
+.hint{font-size:14px;color:var(--mute);margin:6px 0 0}
+.gps{display:flex;gap:8px;align-items:stretch}
+.gps input{flex:1}
+.stations{display:flex;gap:8px;overflow-x:auto;padding:4px 0}
+.stations button{flex:none;min-height:40px;border-radius:20px;border:1px solid var(--line);background:var(--card);padding:0 14px;font-size:15px}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin-bottom:12px}
+.kpi{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px}
+.kpi small{color:var(--mute);font-size:14px;font-weight:600}
+.kpi .num{font-size:36px;display:block;margin-top:2px}
+.kpi.hi{background:var(--red);border-color:var(--red);color:#fff}.kpi.hi small{color:#ffd9d6}
+h2.sec{font-size:26px;margin:20px 0 10px}
+.bars .b{display:grid;grid-template-columns:44px minmax(0,1fr) 72px;gap:10px;align-items:center;margin:6px 0;font-size:14px}
+.bars .tr{height:22px;background:var(--bg);border-radius:6px;display:flex;overflow:hidden}
+.bars .f{background:var(--red)}.bars .o{background:var(--blue)}
+.bars .v{text-align:right;font-weight:600}
+.legend{font-size:14px;color:var(--mute);display:flex;gap:16px;margin-bottom:6px}
+.legend i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:6px;vertical-align:-1px}
+svg.trend{width:100%;height:180px;display:block}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th,td{text-align:left;padding:8px 6px;border-bottom:1px solid var(--line)}
+th{color:var(--mute);font-size:14px}
+td.n,th.n{text-align:right}
+a{color:var(--blue)}
+.toast{position:fixed;left:50%;bottom:calc(84px + env(safe-area-inset-bottom));transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:12px;display:flex;gap:14px;align-items:center;z-index:9;max-width:92vw}
+.toast[hidden]{display:none}
+.toast button{background:none;border:0;color:var(--lcd);font-weight:700;min-height:36px}
+dialog{border:0;border-radius:16px;padding:20px;background:var(--card);color:var(--ink);max-width:min(92vw,420px)}
+dialog::backdrop{background:#0008}
+.sync{font-size:13px;color:#ffd9d6;text-align:center;padding:4px 0 6px}
+@media(max-width:420px){.pump{gap:6px;padding:10px}.pump div{padding:6px 8px}}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--mute)}.stack td:empty{display:none}}
+</style><script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+<header>
+  <div class="top">
+    <h1>Fuel log</h1>
+    <select id="carSel" aria-label="Car"></select>
+    <claude-share></claude-share>
+  </div>
+  <div class="pump" aria-label="This month">
+    <div><small id="pMonth">This month</small><b id="pTotal">£0.00</b></div>
+    <div><small>Litres</small><b id="pLitres">0.00</b></div>
+    <div><small id="pEconL">Avg mpg</small><b id="pEcon">–</b></div>
+  </div>
+  <div class="sync" id="sync">Connecting…</div>
+</header>
+
+<main id="main">
+<div class="wrap">
+
+<section class="view" id="v-log">
+  <div id="logList"></div>
+</section>
+
+<section class="view" id="v-add" hidden>
+  <form id="f" class="card" autocomplete="off">
+    <div class="seg" role="group" aria-label="Entry type">
+      <button type="button" id="tFuel" aria-pressed="true">Refuel</button>
+      <button type="button" id="tCost" aria-pressed="false">Other cost</button>
+    </div>
+    <div class="grid">
+      <div class="full"><label for="fCar">Car</label><select id="fCar" required></select></div>
+      <div><label for="fDate">Date and time</label><input id="fDate" type="datetime-local" required></div>
+      <div><label for="fOdo">Odometer</label><input id="fOdo" type="number" inputmode="decimal" step="any" min="0" placeholder="e.g. 48230"></div>
+
+      <div class="fuel"><label for="fLitres">Litres</label><input id="fLitres" type="number" inputmode="decimal" step="0.01" min="0"></div>
+      <div class="fuel"><label for="fPpl">Price per litre (p)</label><input id="fPpl" type="number" inputmode="decimal" step="0.1" min="0" placeholder="e.g. 139.9"></div>
+      <div><label for="fTotal">Total cost (£)</label><input id="fTotal" type="number" inputmode="decimal" step="0.01" min="0"></div>
+      <div class="cost" hidden><label for="fCat">Category</label><select id="fCat"></select></div>
+      <div class="fuel"><label class="chk"><input id="fFull" type="checkbox" checked> Filled to the brim</label></div>
+      <div class="fuel"><label class="chk"><input id="fMissed" type="checkbox"> Missed a previous fill-up</label></div>
+
+      <div class="full fuel"><label for="fStation">Fuel station</label>
+        <input id="fStation" list="stationList" placeholder="e.g. Tesco Extra, Ringwood Rd">
+        <datalist id="stationList"></datalist>
+        <div class="stations" id="nearby"></div>
+      </div>
+      <div class="full"><label for="fGeo">Location (lat, long)</label>
+        <div class="gps"><input id="fGeo" placeholder="Tap GPS or paste a map link"><button type="button" class="btn sm" id="gpsBtn">GPS</button></div>
+        <p class="hint" id="geoHint"></p>
+      </div>
+      <div class="full"><label for="fNote">Note</label><textarea id="fNote" placeholder="Optional"></textarea></div>
+    </div>
+    <p class="hint" id="calcHint">Fill in any two of litres, price and total. The app works out the third.</p>
+    <div class="row" style="margin-top:14px">
+      <button class="btn pri" type="submit" id="saveBtn">Save</button>
+      <button class="btn" type="button" id="cancelBtn">Cancel</button>
+      <span style="flex:1"></span>
+      <button class="btn del" type="button" id="delBtn" hidden>Delete</button>
+    </div>
+  </form>
+</section>
+
+<section class="view" id="v-stats" hidden>
+  <div class="kpis" id="kpis"></div>
+  <h2 class="sec">Spending by month</h2>
+  <div class="card">
+    <div class="legend"><span><i style="background:var(--red)"></i>Fuel</span><span><i style="background:var(--blue)"></i>Other costs</span></div>
+    <div class="bars" id="bars"></div>
+  </div>
+  <h2 class="sec" id="trendH">Fuel economy</h2>
+  <div class="card"><svg class="trend" id="trend" role="img" aria-label="Fuel economy over time"></svg></div>
+  <h2 class="sec">Costs by category</h2>
+  <div class="card" id="cats"></div>
+  <h2 class="sec">Stations you use</h2>
+  <div class="card scroll"><table class="stack" id="stTable"><thead><tr><th>Station</th><th class="n">Visits</th><th class="n">Avg p/litre</th><th>Map</th></tr></thead><tbody></tbody></table></div>
+</section>
+
+<section class="view" id="v-cars" hidden>
+  <h2 class="sec" style="margin-top:0">Cars</h2>
+  <ul class="list" id="carList"></ul>
+  <form id="carForm" class="card">
+    <h3 style="font-size:22px;margin-bottom:10px" id="carFormH">Add a car</h3>
+    <div class="grid" style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px">
+      <div class="full"><label for="cName">Name</label><input id="cName" required placeholder="e.g. Golf, AB12 CDE"></div>
+      <div><label for="cFuel">Fuel</label><select id="cFuel"><option>Petrol</option><option>Diesel</option><option>Hybrid</option><option>LPG</option></select></div>
+      <div><label for="cUnit">Distance</label><select id="cUnit"><option value="mi">Miles (mpg)</option><option value="km">Kilometres (l/100 km)</option></select></div>
+      <div class="full"><label for="cTank">Tank size (litres, optional)</label><input id="cTank" type="number" inputmode="decimal" min="0" step="any"></div>
+    </div>
+    <div class="row" style="margin-top:14px"><button class="btn pri" type="submit">Save car</button><button class="btn" type="button" id="carCancel" hidden>Cancel</button></div>
+  </form>
+  <h2 class="sec">Import</h2>
+  <div class="card">
+    <p style="margin-top:0">Bring in a <b>Fuelio</b> backup or a CSV exported from this app. In Fuelio, go to Settings › Backup › Export to CSV, then copy the file (one per car) to this phone.</p>
+    <label for="impFile">CSV file</label>
+    <input id="impFile" type="file" accept=".csv,text/csv,text/plain,text/comma-separated-values">
+    <div id="impPrev" hidden style="margin-top:14px"></div>
+    <p class="hint" id="impHint"></p>
+  </div>
+  <h2 class="sec">Export</h2>
+  <div class="card">
+    <p style="margin-top:0">Download every entry as a CSV file for Excel or Google Sheets.</p>
+    <div class="row"><button class="btn" id="csvBtn" type="button">Download CSV</button><button class="btn" id="copyBtn" type="button">Copy CSV</button></div>
+    <p class="hint" id="expHint"></p>
+  </div>
+  <p class="hint" id="storeHint"></p>
+</section>
+
+</div>
+</main>
+
+<nav>
+  <button type="button" data-v="log" aria-current="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 6h16M4 12h16M4 18h10"/></svg>Log</button>
+  <button type="button" data-v="stats"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 20V10M12 20V4M19 20v-7"/></svg>Stats</button>
+  <button type="button" data-v="add" class="add" aria-label="Add entry"><span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M12 5v14M5 12h14"/></svg></span></button>
+  <button type="button" data-v="cars"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 16l1.5-6A2 2 0 0 1 8.4 8.5h7.2a2 2 0 0 1 1.9 1.5L19 16M4 16h16v3H4zM7 19v2M17 19v2"/></svg>Cars</button>
+</nav>
+
+<div class="toast" id="toast" hidden role="status"><span id="toastT"></span><button type="button" id="toastB" hidden>Undo</button></div>
+<dialog id="dlg"><p id="dlgT" style="margin-top:0"></p><div class="row"><button class="btn pri" id="dlgOk" type="button">Delete</button><button class="btn" id="dlgNo" type="button">Cancel</button></div></dialog>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const IC={fuel:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 21V5a2 2 0 0 1 2-2h6a2 2 0 0 1 2 2v16M3 21h12M4 10h10M14 8h2a2 2 0 0 1 2 2v6a1.5 1.5 0 0 0 3 0V8l-3-3"/></svg>',
+cost:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14.7 6.3a4 4 0 0 0-5.4 5.4L3 18l3 3 6.3-6.3a4 4 0 0 0 5.4-5.4l-2.5 2.5-2.5-.5-.5-2.5z"/></svg>'};
+const CATS=['Service','Repair','MOT','Tyres','Insurance','Road tax','Parking','Tolls & congestion','Car wash','Charging','Parts & accessories','Breakdown cover','Fine','Other'];
+const GAL=4.54609, KM=1.609344;
+const gbp=n=>'£'+(n||0).toLocaleString('en-GB',{minimumFractionDigits:2,maximumFractionDigits:2});
+const fx=(n,d=1)=>(n==null||!isFinite(n))?'–':n.toLocaleString('en-GB',{minimumFractionDigits:d,maximumFractionDigits:d});
+const pad=n=>String(n).padStart(2,'0');
+const localDT=d=>`${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+const mkey=d=>`${d.getFullYear()}-${pad(d.getMonth()+1)}`;
+const mname=k=>{const [y,m]=k.split('-');return new Date(+y,+m-1,1).toLocaleDateString('en-GB',{month:'long',year:'numeric'})};
+const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
+const num=v=>{const n=parseFloat(String(v).replace(',','.'));return isFinite(n)?n:null};
+
+/* ---------- state & storage ---------- */
+const S={cars:[],entries:[],car:null,view:'log',edit:null,type:'fuel',db:null,ready:false,dl:null};
+const LK='fuellog.v1';
+try{S.car=localStorage.getItem(LK+'.car')}catch(e){}
+function loadLocal(){try{const d=JSON.parse(localStorage.getItem(LK)||'{}');S.cars=d.cars||[];S.entries=d.entries||[]}catch(e){}}
+function saveLocal(){try{localStorage.setItem(LK,JSON.stringify({cars:S.cars,entries:S.entries}))}catch(e){}}
+const wait=ms=>new Promise(r=>setTimeout(r,ms));
+const store={
+  async put(col,obj,quiet){
+    const arr=S[col],i=arr.findIndex(x=>x.id===obj.id);
+    if(i>=0)arr[i]=obj;else arr.push(obj);
+    if(S.db){const {id,...body}=obj;
+      for(let t=0;;t++){try{await S.db.collection(col).doc(id).set(body);break}
+        catch(e){if(t<3&&(e?.code==='unavailable'||e?.code==='resource_exhausted')){await wait(1500*(t+1));continue}throw e}}}
+    else if(!quiet)saveLocal();
+    if(!quiet)render();
+  },
+  async del(col,id){
+    S[col]=S[col].filter(x=>x.id!==id);
+    if(S.db)await S.db.collection(col).doc(id).delete();else saveLocal();
+    render();
+  }
+};
+function sync(t){$('sync').textContent=t;$('sync').hidden=!t}
+loadLocal();
+
+/* ---------- derived numbers ---------- */
+const carOf=id=>S.cars.find(c=>c.id===id);
+const curCar=()=>carOf(S.car)||S.cars[0]||null;
+const carEntries=cid=>S.entries.filter(e=>e.car===cid).sort((a,b)=>a.date<b.date?-1:a.date>b.date?1:(a.odo||0)-(b.odo||0));
+function econ(cid){
+  // full-tank method: distance between full fills / litres put in after the earlier one
+  const fu=carEntries(cid).filter(e=>e.type==='fuel');
+  const out=[];let last=null,lit=0;
+  for(const e of fu){
+    if(e.missed){last=null;lit=0}
+    if(last){lit+=e.litres||0}
+    if(e.full&&e.odo!=null){
+      if(last&&e.odo>last.odo&&lit>0)out.push({date:e.date,dist:e.odo-last.odo,litres:lit,id:e.id});
+      last=e;lit=0;
+    }
+  }
+  return out;
+}
+const unitOf=c=>c?.unit==='km'?'km':'mi';
+function econVal(dist,lit,unit){ if(!lit||!dist)return null; return unit==='km'? lit/dist*100 : dist/(lit/GAL) }
+const econLabel=u=>u==='km'?'l/100 km':'mpg';
+
+/* ---------- rendering ---------- */
+function renderCars(){
+  const sel=$('carSel'),fsel=$('fCar');
+  const opts=S.cars.map(c=>`<option value="${esc(c.id)}">${esc(c.name)}</option>`).join('');
+  sel.innerHTML=(S.cars.length>1?'<option value="*">All cars</option>':'')+opts||'<option>No car yet</option>';
+  const c=S.car==='*'&&S.cars.length>1?'*':(curCar()?.id||'');
+  sel.value=c;
+  const keep=fsel.value;fsel.innerHTML=opts;if(keep&&carOf(keep))fsel.value=keep;
+  $('carList').innerHTML=S.cars.map(c=>{const n=S.entries.filter(e=>e.car===c.id).length;
+    return `<li><button class="ent" type="button" data-car="${esc(c.id)}"><span class="ic">${IC.fuel}</span><span><div class="t">${esc(c.name)}</div><div class="s">${esc(c.fuel||'')} · ${c.unit==='km'?'km':'miles'}${c.tank?' · '+esc(c.tank)+' l tank':''}</div></span><span class="r"><span class="num" style="font-size:20px">${n}</span><div class="s">entries</div></span></button></li>`}).join('');
+}
+function selected(){const id=$('carSel').value;return id==='*'?S.cars.map(c=>c.id):[id]}
+function renderPump(){
+  const ids=selected(),now=new Date(),k=mkey(now);
+  const es=S.entries.filter(e=>ids.includes(e.car)&&mkey(new Date(e.date))===k);
+  $('pMonth').textContent=now.toLocaleDateString('en-GB',{month:'long'});
+  $('pTotal').textContent=gbp(es.reduce((s,e)=>s+(e.total||0),0));
+  $('pLitres').textContent=fx(es.filter(e=>e.type==='fuel').reduce((s,e)=>s+(e.litres||0),0),2);
+  if(ids.length===1){const c=carOf(ids[0]),u=unitOf(c),ec=econ(ids[0]).slice(-5);
+    const d=ec.reduce((s,x)=>s+x.dist,0),l=ec.reduce((s,x)=>s+x.litres,0);
+    $('pEconL').textContent='Recent '+econLabel(u);$('pEcon').textContent=fx(econVal(d,l,u),1);
+  }else{$('pEconL').textContent='Entries';$('pEcon').textContent=S.entries.length}
+}
+function renderLog(){
+  const ids=selected();
+  if(!S.cars.length){$('logList').innerHTML=`<div class="empty"><h2>Add your first car</h2><p>Name it, choose petrol or diesel and miles or kilometres. Then log fill-ups and other costs with the red + button.</p><button class="btn pri" type="button" data-go="cars">Add a car</button></div>`;return}
+  const es=S.entries.filter(e=>ids.includes(e.car)).sort((a,b)=>a.date<b.date?1:-1);
+  if(!es.length){$('logList').innerHTML=`<div class="empty"><h2>No entries yet</h2><p>Tap the red + to log a refuel or another cost.</p><button class="btn pri" type="button" data-go="add">Log a refuel</button></div>`;return}
+  const ecMap={};for(const id of ids){const u=unitOf(carOf(id));for(const x of econ(id))ecMap[x.id]=fx(econVal(x.dist,x.litres,u),1)+' '+econLabel(u)}
+  let html='',cur='';
+  const groups={};for(const e of es){const k=mkey(new Date(e.date));(groups[k]=groups[k]||[]).push(e)}
+  for(const [k,g] of Object.entries(groups)){
+    html+=`<div class="month"><span>${esc(mname(k))}</span><span>${gbp(g.reduce((s,e)=>s+(e.total||0),0))}</span></div><ul class="list">`;
+    html+=g.map(e=>{const d=new Date(e.date),car=carOf(e.car),multi=ids.length>1;
+      const ds=d.toLocaleDateString('en-GB',{weekday:'short',day:'numeric',month:'short'});
+      const t=e.type==='fuel'?(e.station||'Refuel'):(e.cat||'Other cost');
+      const sub=[ds,multi&&car?car.name:'',e.type==='fuel'&&e.litres?fx(e.litres,2)+' l @ '+fx(e.ppl,1)+'p':'',e.odo!=null?Math.round(e.odo).toLocaleString('en-GB')+' '+unitOf(car):'',ecMap[e.id]||'',e.type==='fuel'&&!e.full?'part fill':'',e.note||''].filter(Boolean).join(' · ');
+      return `<li><button class="ent" type="button" data-e="${esc(e.id)}"><span class="ic ${e.type==='fuel'?'':'cost'}">${IC[e.type==='fuel'?'fuel':'cost']}</span><span><div class="t">${esc(t)}</div><div class="s">${esc(sub)}</div></span><span class="r"><span class="num">${esc(gbp(e.total))}</span></span></button></li>`}).join('');
+    html+='</ul>';
+  }
+  $('logList').innerHTML=html;
+}
+function renderStats(){
+  const ids=selected(),es=S.entries.filter(e=>ids.includes(e.car));
+  const fuel=es.filter(e=>e.type==='fuel'),cost=es.filter(e=>e.type!=='fuel');
+  const sum=a=>a.reduce((s,e)=>s+(e.total||0),0);
+  const one=ids.length===1,car=one?carOf(ids[0]):null,u=unitOf(car);
+  let dist=null,ecv=null,cpd=null;
+  if(one){const ec=econ(ids[0]);const d=ec.reduce((s,x)=>s+x.dist,0),l=ec.reduce((s,x)=>s+x.litres,0);ecv=econVal(d,l,u);
+    const odos=es.filter(e=>e.odo!=null).map(e=>e.odo);if(odos.length>1){dist=Math.max(...odos)-Math.min(...odos)}
+    if(dist){const first=Math.min(...odos);const spent=sum(es.filter(e=>!(e.type==='fuel'&&e.odo===first)));cpd=spent/dist}}
+  const lit=fuel.reduce((s,e)=>s+(e.litres||0),0);
+  const avgP=lit?fuel.reduce((s,e)=>s+(e.ppl||0)*(e.litres||0),0)/lit:null;
+  const k=[
+    ['Total spent',gbp(sum(es)),true],['Fuel',gbp(sum(fuel))],['Other costs',gbp(sum(cost))],
+    ['Avg price',avgP?fx(avgP,1)+'p':'–'],['Litres',fx(lit,0)],
+  ];
+  if(one){k.push(['Avg '+econLabel(u),fx(ecv,1)],['Cost per '+(u==='km'?'km':'mile'),cpd?(cpd*100).toFixed(1)+'p':'–'],['Distance logged',dist?Math.round(dist).toLocaleString('en-GB')+' '+u:'–'])}
+  $('kpis').innerHTML=k.map(([l,v,h])=>`<div class="kpi${h?' hi':''}"><small>${esc(l)}</small><span class="num">${esc(v)}</span></div>`).join('');
+  // monthly bars, last 12 months
+  const now=new Date(),ms=[];for(let i=11;i>=0;i--){const d=new Date(now.getFullYear(),now.getMonth()-i,1);ms.push(mkey(d))}
+  const by=ms.map(m=>({m,f:sum(fuel.filter(e=>mkey(new Date(e.date))===m)),o:sum(cost.filter(e=>mkey(new Date(e.date))===m))}));
+  const mx=Math.max(1,...by.map(b=>b.f+b.o));
+  $('bars').innerHTML=by.map(b=>{const [y,m]=b.m.split('-');const lab=new Date(+y,+m-1,1).toLocaleDateString('en-GB',{month:'short'});
+    return `<div class="b"><span>${lab}</span><span class="tr"><span class="f" style="width:${b.f/mx*100}%"></span><span class="o" style="width:${b.o/mx*100}%"></span></span><span class="v">${b.f+b.o?gbp(b.f+b.o):''}</span></div>`}).join('');
+  // categories
+  const cs={};for(const e of cost){cs[e.cat||'Other']=(cs[e.cat||'Other']||0)+(e.total||0)}
+  const cl=Object.entries(cs).sort((a,b)=>b[1]-a[1]),cm=Math.max(1,...cl.map(c=>c[1]));
+  $('cats').innerHTML=cl.length?`<div class="bars">${cl.map(([c,v])=>`<div class="b" style="grid-template-columns:minmax(90px,30%) minmax(0,1fr) 80px"><span>${esc(c)}</span><span class="tr"><span class="o" style="width:${v/cm*100}%"></span></span><span class="v">${gbp(v)}</span></div>`).join('')}</div>`:'<p class="hint" style="margin:0">No other costs logged yet.</p>';
+  // stations
+  const st={};for(const e of fuel){if(!e.station)continue;const s=st[e.station]=st[e.station]||{n:0,p:0,l:0,lat:null,lon:null};s.n++;s.p+=(e.ppl||0)*(e.litres||0);s.l+=e.litres||0;if(e.lat!=null){s.lat=e.lat;s.lon=e.lon}}
+  const sl=Object.entries(st).sort((a,b)=>b[1].n-a[1].n);
+  $('stTable').tBodies[0].innerHTML=sl.length?sl.map(([n,s])=>`<tr><td>${esc(n)}</td><td class="n">${s.n}</td><td class="n">${s.l?fx(s.p/s.l,1)+'p':'–'}</td><td>${s.lat!=null?`<a href="https://www.google.com/maps/search/?api=1&query=${s.lat},${s.lon}" target="_blank" rel="noopener">Open map</a>`:''}</td></tr>`).join(''):'<tr><td colspan="4">No stations logged yet.</td></tr>';
+  $('trendH').textContent=one?'Fuel economy ('+econLabel(u)+')':'Fuel economy (choose one car)';
+  S.trend=one?econ(ids[0]).map(x=>({d:new Date(x.date),v:econVal(x.dist,x.litres,u)})):[];
+  drawTrend();
+}
+function drawTrend(){
+  const svg=$('trend'),W=svg.clientWidth||300,H=180,p={l:40,r:12,t:14,b:26},pts=S.trend||[];
+  if(pts.length<2){svg.innerHTML=`<text x="${W/2}" y="${H/2}" text-anchor="middle" fill="var(--mute)" font-size="14">Log two full-tank fills with odometer readings to see a trend</text>`;return}
+  const vs=pts.map(x=>x.v),lo=Math.min(...vs)*.95,hi=Math.max(...vs)*1.05,t0=+pts[0].d,t1=+pts[pts.length-1].d||t0+1;
+  const X=t=>p.l+(W-p.l-p.r)*((t-t0)/((t1-t0)||1)),Y=v=>p.t+(H-p.t-p.b)*(1-(v-lo)/((hi-lo)||1));
+  const path=pts.map((x,i)=>(i?'L':'M')+X(+x.d).toFixed(1)+' '+Y(x.v).toFixed(1)).join('');
+  const ticks=[lo,(lo+hi)/2,hi];
+  svg.innerHTML=ticks.map(v=>`<line x1="${p.l}" x2="${W-p.r}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--line)"/><text x="${p.l-6}" y="${Y(v)+4}" text-anchor="end" font-size="12" fill="var(--mute)">${fx(v,0)}</text>`).join('')+
+   `<path d="${path}" fill="none" stroke="var(--red)" stroke-width="2.5"/>`+pts.map(x=>`<circle cx="${X(+x.d)}" cy="${Y(x.v)}" r="3.5" fill="var(--red)"/>`).join('')+
+   `<text x="${p.l}" y="${H-6}" font-size="12" fill="var(--mute)">${pts[0].d.toLocaleDateString('en-GB',{month:'short',year:'2-digit'})}</text><text x="${W-p.r}" y="${H-6}" text-anchor="end" font-size="12" fill="var(--mute)">${pts[pts.length-1].d.toLocaleDateString('en-GB',{month:'short',year:'2-digit'})}</text>`;
+}
+const trendRO=new ResizeObserver(()=>{if(S.view==='stats')drawTrend()});trendRO.observe($('trend'));
+function stationsKnown(){const m={};for(const e of S.entries){if(e.type==='fuel'&&e.station){const s=m[e.station]=m[e.station]||{name:e.station,n:0};s.n++;if(e.lat!=null){s.lat=e.lat;s.lon=e.lon}}}return Object.values(m)}
+function renderStations(){$('stationList').innerHTML=stationsKnown().map(s=>`<option value="${esc(s.name)}"></option>`).join('')}
+function render(){renderCars();renderPump();renderStations();if(S.view==='log')renderLog();if(S.view==='stats')renderStats()}
+
+/* ---------- navigation ---------- */
+function go(v){
+  if(v==='add'&&!S.cars.length)v='cars';
+  if(v==='add'&&S.view!=='add')openForm(null);
+  S.view=v;
+  for(const s of document.querySelectorAll('.view'))s.hidden=s.id!=='v-'+v;
+  for(const b of document.querySelectorAll('nav button'))b.setAttribute('aria-current',b.dataset.v===v);
+  $('main').scrollTop=0;render();
+}
+document.querySelector('nav').addEventListener('click',e=>{const b=e.target.closest('button');if(b)go(b.dataset.v)});
+document.addEventListener('click',e=>{const g=e.target.closest('[data-go]');if(g)go(g.dataset.go)});
+$('carSel').addEventListener('change',e=>{S.car=e.target.value;try{localStorage.setItem(LK+'.car',S.car)}catch(_){}render()});
+
+/* ---------- entry form ---------- */
+$('fCat').innerHTML=CATS.map(c=>`<option>${c}</option>`).join('');
+let dateTouched=false,lastEdited=[];
+function setType(t){S.type=t;$('tFuel').setAttribute('aria-pressed',t==='fuel');$('tCost').setAttribute('aria-pressed',t!=='fuel');
+  for(const el of document.querySelectorAll('#f .fuel'))el.hidden=t!=='fuel';
+  for(const el of document.querySelectorAll('#f .cost'))el.hidden=t==='fuel';
+  $('calcHint').hidden=t!=='fuel';}
+$('tFuel').onclick=()=>setType('fuel');$('tCost').onclick=()=>setType('cost');
+function openForm(e){
+  S.edit=e;dateTouched=!!e;lastEdited=[];
+  const c=curCar();
+  $('fCar').value=e?.car||(S.car!=='*'&&c?c.id:S.cars[0]?.id)||'';
+  $('fDate').value=localDT(e?new Date(e.date):new Date());
+  $('fOdo').value=e?.odo??'';$('fLitres').value=e?.litres??'';$('fPpl').value=e?.ppl??'';$('fTotal').value=e?.total??'';
+  $('fFull').checked=e?!!e.full:true;$('fMissed').checked=!!e?.missed;
+  $('fStation').value=e?.station||'';$('fGeo').value=e?.lat!=null?`${e.lat}, ${e.lon}`:'';
+  if(e?.cat&&![...$('fCat').options].some(o=>o.value===e.cat))$('fCat').add(new Option(e.cat));
+  $('fCat').value=e?.cat||'Service';$('fNote').value=e?.note||'';
+  $('delBtn').hidden=!e;$('saveBtn').textContent=e?'Save changes':'Save';
+  $('geoHint').textContent='';$('nearby').innerHTML='';
+  setType(e?.type||'fuel');
+  const last=carEntries($('fCar').value).filter(x=>x.odo!=null).pop();
+  $('fOdo').placeholder=last?'Last: '+Math.round(last.odo).toLocaleString('en-GB'):'e.g. 48230';
+  const lp=carEntries($('fCar').value).filter(x=>x.type==='fuel'&&x.ppl).pop();
+  $('fPpl').placeholder=lp?'Last: '+fx(lp.ppl,1):'e.g. 139.9';
+}
+$('fDate').addEventListener('input',()=>dateTouched=true);
+for(const id of['fLitres','fPpl','fTotal'])$(id).addEventListener('input',()=>{lastEdited=lastEdited.filter(x=>x!==id);lastEdited.push(id);calc()});
+function calc(){
+  if(S.type!=='fuel'||lastEdited.length<2)return;
+  const [a,b]=lastEdited.slice(-2),target=['fLitres','fPpl','fTotal'].find(x=>x!==a&&x!==b);
+  const L=num($('fLitres').value),P=num($('fPpl').value),T=num($('fTotal').value);
+  if(target==='fTotal'&&L&&P)$('fTotal').value=(L*P/100).toFixed(2);
+  if(target==='fLitres'&&P&&T)$('fLitres').value=(T/(P/100)).toFixed(2);
+  if(target==='fPpl'&&L&&T)$('fPpl').value=(T/L*100).toFixed(1);
+}
+function parseGeo(s){
+  s=String(s||'');let m=s.match(/@(-?\d+\.\d+),(-?\d+\.\d+)/)||s.match(/[?&](?:q|query|ll)=(-?\d+\.\d+),\s*(-?\d+\.\d+)/)||s.match(/(-?\d{1,2}\.\d+)\s*[, ]\s*(-?\d{1,3}\.\d+)/);
+  if(!m)return null;const lat=+m[1],lon=+m[2];return Math.abs(lat)<=90&&Math.abs(lon)<=180?{lat:+lat.toFixed(6),lon:+lon.toFixed(6)}:null;
+}
+const hav=(a,b)=>{const R=6371,r=x=>x*Math.PI/180,dl=r(b.lat-a.lat),dn=r(b.lon-a.lon);const h=Math.sin(dl/2)**2+Math.cos(r(a.lat))*Math.cos(r(b.lat))*Math.sin(dn/2)**2;return 2*R*Math.asin(Math.sqrt(h))};
+function suggestNearby(p){
+  const near=stationsKnown().filter(s=>s.lat!=null).map(s=>({...s,d:hav(p,s)})).filter(s=>s.d<2).sort((a,b)=>a.d-b.d).slice(0,5);
+  $('nearby').innerHTML=near.map(s=>`<button type="button" data-st="${esc(s.name)}">${esc(s.name)} · ${s.d<1?Math.round(s.d*1000)+' m':fx(s.d,1)+' km'}</button>`).join('');
+  if(near[0]&&near[0].d<0.25&&!$('fStation').value)$('fStation').value=near[0].name;
+}
+$('nearby').addEventListener('click',e=>{const b=e.target.closest('[data-st]');if(b)$('fStation').value=b.dataset.st});
+$('fStation').addEventListener('change',()=>{const s=stationsKnown().find(x=>x.name===$('fStation').value);if(s&&s.lat!=null&&!$('fGeo').value)$('fGeo').value=`${s.lat}, ${s.lon}`});
+$('gpsBtn').addEventListener('click',()=>{
+  const h=$('geoHint');
+  if(!navigator.geolocation){h.textContent='This browser has no GPS access. Paste a map link or coordinates instead.';return}
+  h.textContent='Finding your position…';
+  navigator.geolocation.getCurrentPosition(pos=>{
+    const p={lat:+pos.coords.latitude.toFixed(6),lon:+pos.coords.longitude.toFixed(6)};
+    $('fGeo').value=`${p.lat}, ${p.lon}`;h.textContent='Position found (±'+Math.round(pos.coords.accuracy)+' m).';suggestNearby(p);
+  },err=>{
+    h.textContent=err.code===1?(window.claude?'GPS is blocked inside the Claude app. Paste a link from Google or Apple Maps (Share › Copy link) or type the coordinates. Stations you have used before fill in their position automatically.':'Location access was refused. Allow it for this site in your browser settings, or paste a map link.'):'Could not get a position. Try again outdoors, or paste a map link.';
+  },{enableHighAccuracy:true,timeout:15000,maximumAge:60000});
+});
+$('fGeo').addEventListener('change',()=>{const p=parseGeo($('fGeo').value);if(p){$('fGeo').value=`${p.lat}, ${p.lon}`;suggestNearby(p);$('geoHint').textContent=''}else if($('fGeo').value)$('geoHint').textContent='Couldn\'t read coordinates from that. Try something like 51.5072, -0.1276.'});
+$('cancelBtn').onclick=()=>go('log');
+$('f').addEventListener('submit',async ev=>{
+  ev.preventDefault();
+  const fuel=S.type==='fuel';
+  if(fuel)calc();
+  const geo=parseGeo($('fGeo').value);
+  const e={id:S.edit?.id||uid(),car:$('fCar').value,type:fuel?'fuel':'cost',
+    date:localDT(dateTouched?new Date($('fDate').value):new Date()),
+    odo:num($('fOdo').value),total:num($('fTotal').value)||0,note:$('fNote').value.trim(),
+    lat:geo?.lat??null,lon:geo?.lon??null,created:S.edit?.created||Date.now(),updated:Date.now()};
+  if(fuel)Object.assign(e,{litres:num($('fLitres').value),ppl:num($('fPpl').value),full:$('fFull').checked,missed:$('fMissed').checked,station:$('fStation').value.trim()});
+  else e.cat=$('fCat').value;
+  if(!e.car){toast('Add a car first.');return}
+  if(fuel&&!e.litres){toast('Enter the litres, or two of litres, price and total.');return}
+  if(!e.total){toast('Enter the total cost.');return}
+  const prev=carEntries(e.car).filter(x=>x.id!==e.id&&x.odo!=null&&x.date<e.date).pop();
+  if(e.odo!=null&&prev&&e.odo<prev.odo&&!S.confirmOdo){S.confirmOdo=true;toast('Odometer is lower than the previous entry ('+Math.round(prev.odo)+'). Tap Save again to keep it.');return}
+  S.confirmOdo=false;
+  try{await store.put('entries',e);toast(S.edit?'Entry updated':'Saved');S.car=S.car==='*'?'*':e.car;go('log')}
+  catch(err){toast(err?.code==='quota_exceeded'?'Storage is full. Delete old entries to make room.':'Couldn\'t save. Check your connection and try again.')}
+});
+$('delBtn').onclick=()=>ask('Delete this entry?',async()=>{const e=S.edit;await store.del('entries',e.id);go('log');toast('Entry deleted',async()=>{await store.put('entries',e)})});
+document.addEventListener('click',e=>{const b=e.target.closest('[data-e]');if(!b)return;const en=S.entries.find(x=>x.id===b.dataset.e);if(en){S.view='add';for(const s of document.querySelectorAll('.view'))s.hidden=s.id!=='v-add';for(const n of document.querySelectorAll('nav button'))n.setAttribute('aria-current',n.dataset.v==='add');openForm(en);$('main').scrollTop=0}});
+
+/* ---------- cars ---------- */
+let carEdit=null;
+document.addEventListener('click',e=>{const b=e.target.closest('[data-car]');if(!b)return;const c=carOf(b.dataset.car);if(!c)return;carEdit=c;
+  $('cName').value=c.name;$('cFuel').value=c.fuel||'Petrol';$('cUnit').value=c.unit||'mi';$('cTank').value=c.tank??'';$('carFormH').textContent='Edit '+c.name;$('carCancel').hidden=false;$('cName').focus()});
+$('carCancel').onclick=()=>{carEdit=null;$('carForm').reset();$('carFormH').textContent='Add a car';$('carCancel').hidden=true};
+$('carForm').addEventListener('submit',async ev=>{ev.preventDefault();
+  const c={id:carEdit?.id||uid(),name:$('cName').value.trim(),fuel:$('cFuel').value,unit:$('cUnit').value,tank:num($('cTank').value),created:carEdit?.created||Date.now()};
+  if(!c.name)return;
+  try{await store.put('cars',c);if(!carEdit){S.car=c.id;try{localStorage.setItem(LK+'.car',c.id)}catch(_){}}toast(carEdit?'Car updated':'Car added');$('carCancel').onclick();render()}
+  catch(err){toast('Couldn\'t save the car. Try again.')}});
+
+/* ---------- export ---------- */
+function csv(){
+  const h=['Date','Car','Type','Odometer','Litres','Price per litre (p)','Total (£)','Full tank','Missed fill','Station','Latitude','Longitude','Category','Note','Distance unit','Fuel'];
+  const q=v=>{v=v==null?'':String(v);return /[",\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v};
+  const rows=[...S.entries].sort((a,b)=>a.date<b.date?-1:1).map(e=>[e.date.replace('T',' '),carOf(e.car)?.name||'',e.type==='fuel'?'Refuel':'Cost',e.odo,e.litres,e.ppl,e.total?.toFixed(2),e.type==='fuel'?(e.full?'yes':'no'):'',e.missed?'yes':'',e.station,e.lat,e.lon,e.cat,e.note,carOf(e.car)?.unit||'mi',carOf(e.car)?.fuel||'']);
+  return [h,...rows].map(r=>r.map(q).join(',')).join('\n');
+}
+$('csvBtn').onclick=async()=>{
+  const name='fuel-log-'+localDT(new Date()).slice(0,10)+'.csv';
+  if(S.dl){try{await S.dl.save({filename:name,data:new Blob([csv()],{type:'text/csv'})});$('expHint').textContent='Download started.'}catch(e){$('expHint').textContent='The download was cancelled or blocked. Try Copy CSV instead.'}return}
+  try{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv()],{type:'text/csv'}));a.download=name;a.click()}catch(e){$('expHint').textContent='Downloads aren\'t available here. Use Copy CSV.'}
+};
+$('copyBtn').onclick=async()=>{try{await navigator.clipboard.writeText(csv());$('expHint').textContent='CSV copied. Paste it into a spreadsheet.'}catch(e){$('expHint').textContent='Copying was blocked by this browser.'}};
+addEventListener('claude:export',e=>e.detail.setRows('#logList',[...S.entries].sort((a,b)=>a.date<b.date?1:-1).map(x=>({Date:x.date.replace('T',' '),Car:carOf(x.car)?.name||'',Type:x.type==='fuel'?'Refuel':x.cat,Odometer:x.odo??'',Litres:x.litres??'','Price p/l':x.ppl??'',Total:gbp(x.total),Station:x.station||'',Location:x.lat!=null?x.lat+', '+x.lon:'',Note:x.note||''}))));
+
+/* ---------- import ---------- */
+function parseCSV(t){
+  t=t.replace(/^\uFEFF/,'');
+  const first=t.split(/\r?\n/,1)[0],d=(first.split(';').length>first.split(',').length)?';':',';
+  const rows=[];let r=[],f='',q=false;
+  for(let i=0;i<t.length;i++){const c=t[i];
+    if(q){if(c==='"'){if(t[i+1]==='"'){f+='"';i++}else q=false}else f+=c}
+    else if(c==='"')q=true;else if(c===d){r.push(f);f=''}
+    else if(c==='\n'||c==='\r'){if(c==='\r'&&t[i+1]==='\n')i++;r.push(f);rows.push(r);r=[];f=''}
+    else f+=c}
+  if(f||r.length){r.push(f);rows.push(r)}
+  return rows.filter(x=>x.some(v=>v.trim()!==''));
+}
+function toDT(s){
+  s=String(s||'').trim();let m=s.match(/(\d{4})-(\d{1,2})-(\d{1,2})(?:[ T](\d{1,2}):(\d{2}))?/),y,mo,d,h,mi;
+  if(m)[,y,mo,d,h,mi]=m;else if(m=s.match(/(\d{1,2})[./](\d{1,2})[./](\d{4})(?:[ ,T]+(\d{1,2}):(\d{2}))?/))[,d,mo,y,h,mi]=m;else return null;
+  return `${y}-${pad(mo)}-${pad(d)}T${pad(h??12)}:${pad(mi??0)}`;
+}
+const rowsToObj=a=>{if(!a?.length)return[];const h=a[0].map(x=>x.trim().toLowerCase());return a.slice(1).map(r=>{const o={};h.forEach((k,i)=>o[k]=(r[i]??'').trim());return o})};
+const pick=(o,...ks)=>{for(const k of ks){const f=Object.keys(o).find(x=>x===k||x.startsWith(k));if(f&&o[f]!=='')return o[f]}return ''};
+function parseFuelio(rows){
+  const sec={};let cur=null;
+  for(const r of rows){const a=r[0].trim();if(/^##/.test(a)){cur=a.replace(/#/g,'').trim().toLowerCase();sec[cur]=[];continue}if(cur)sec[cur].push(r)}
+  if(!sec.log&&!sec.costs)return null;
+  const veh=rowsToObj(sec.vehicle)[0]||{};
+  const logHead=(sec.log?.[0]||[]).join(' ').toLowerCase();
+  let km=veh.distunit!=null&&veh.distunit!==''?veh.distunit==='0':!/\(mi/.test(logHead);
+  if(/odo \(mi/.test(logHead))km=false;if(/odo \(km/.test(logHead))km=true;
+  const fu=veh.fuelunit||'0',lf=fu==='1'?3.785411784:fu==='2'?GAL:1;
+  const name=[veh.name,veh.plate].filter(Boolean).join(' ')||'Imported car';
+  const entries=[];
+  for(const o of rowsToObj(sec.log)){
+    const date=toDT(pick(o,'data','date'));if(!date)continue;
+    const litres=num(pick(o,'fuel'))!=null?+(num(pick(o,'fuel'))*lf).toFixed(2):null;
+    const total=num(pick(o,'price'))||0,vp=num(pick(o,'volumeprice'));
+    let ppl=vp?vp/lf*100:(litres&&total?total/litres*100:null);
+    if(ppl!=null)ppl=+ppl.toFixed(1);
+    const lat=num(pick(o,'latitude')),lon=num(pick(o,'longitude'));
+    entries.push({type:'fuel',date,odo:num(pick(o,'odo')),litres,ppl,total:+(total||(litres&&ppl?litres*ppl/100:0)).toFixed(2),
+      full:pick(o,'full')!=='0',missed:pick(o,'missed')==='1',station:pick(o,'city'),note:pick(o,'notes'),
+      lat:lat&&lon?lat:null,lon:lat&&lon?lon:null});
+  }
+  const cats={};for(const c of rowsToObj(sec.costcategories))cats[pick(c,'costtypeid','id')]=pick(c,'name');
+  for(const o of rowsToObj(sec.costs)){
+    if(pick(o,'isincome')==='1'||pick(o,'istemplate')==='1')continue;
+    const date=toDT(pick(o,'date'));if(!date)continue;
+    const title=pick(o,'costtitle','title'),cname=cats[pick(o,'costtypeid')]||title||'Other';
+    const cat=CATS.find(c=>c.toLowerCase()===cname.toLowerCase())||cname;
+    entries.push({type:'cost',date,odo:num(pick(o,'odo')),total:num(pick(o,'cost'))||0,cat,note:[title!==cname?title:'',pick(o,'notes')].filter(Boolean).join(' – ')});
+  }
+  return {kind:'Fuelio backup',cars:[{name,unit:km?'km':'mi',fuel:'Petrol',tank:num(veh.tank1capacity)||null,entries}]};
+}
+function parseOwn(rows){
+  const o=rowsToObj(rows);if(!o.length||!('date' in o[0])||!('car' in o[0]))return null;
+  const cars={};
+  for(const r of o){const date=toDT(r.date);if(!date)continue;
+    const n=r.car||'Imported car',c=cars[n]=cars[n]||{name:n,unit:r['distance unit']==='km'?'km':'mi',fuel:r.fuel||'Petrol',entries:[]};
+    const fuel=!/cost/i.test(r.type||'')&&(r.type==='Refuel'||num(pick(r,'litres'))!=null);
+    const lat=num(r.latitude),lon=num(r.longitude);
+    const e={type:fuel?'fuel':'cost',date,odo:num(r.odometer),total:num(pick(r,'total'))||0,note:r.note||'',lat:lat!=null&&lon!=null?lat:null,lon:lat!=null&&lon!=null?lon:null};
+    if(fuel)Object.assign(e,{litres:num(r.litres),ppl:num(pick(r,'price per litre','price')),full:(r['full tank']||'yes')!=='no',missed:r['missed fill']==='yes',station:r.station||''});
+    else e.cat=r.category||'Other';
+    c.entries.push(e)}
+  const list=Object.values(cars);return list.length?{kind:'Fuel log CSV',cars:list}:null;
+}
+let IMP=null;
+$('impFile').addEventListener('change',async ev=>{
+  const f=ev.target.files[0];$('impHint').textContent='';$('impPrev').hidden=true;IMP=null;if(!f)return;
+  let t;try{t=await f.text()}catch(e){$('impHint').textContent='Couldn\'t read that file.';return}
+  const rows=parseCSV(t);IMP=parseFuelio(rows)||parseOwn(rows);
+  if(!IMP||!IMP.cars.some(c=>c.entries.length)){IMP=null;$('impHint').textContent='That file doesn\'t look like a Fuelio backup or a CSV from this app.';return}
+  const opt=(c)=>{const same=S.cars.find(x=>x.name.trim().toLowerCase()===c.name.trim().toLowerCase());
+    return `<option value="">New car: ${esc(c.name)}</option>`+S.cars.map(x=>`<option value="${esc(x.id)}"${same===x?' selected':''}>Add to ${esc(x.name)}</option>`).join('')};
+  $('impPrev').innerHTML=`<p style="margin-top:0"><b>${esc(IMP.kind)}</b> found:</p>`+IMP.cars.map((c,i)=>{const nf=c.entries.filter(e=>e.type==='fuel').length,nc=c.entries.length-nf;
+    return `<div style="margin-bottom:12px"><label for="impCar${i}">${esc(c.name)}: ${nf} refuels, ${nc} other costs (distances in ${c.unit==='km'?'km':'miles'})</label><select id="impCar${i}">${opt(c)}</select></div>`}).join('')+
+    `<div class="row"><button class="btn pri" type="button" id="impGo">Import</button><button class="btn" type="button" id="impNo">Cancel</button></div>`;
+  $('impPrev').hidden=false;
+});
+$('impPrev').addEventListener('click',async e=>{
+  if(e.target.id==='impNo'){IMP=null;$('impPrev').hidden=true;$('impFile').value='';return}
+  if(e.target.id!=='impGo'||!IMP)return;
+  e.target.disabled=true;const h=$('impHint');
+  const key=x=>[x.car,x.date,x.type,(+x.total||0).toFixed(2)].join('|');
+  const have=new Set(S.entries.map(key));
+  const todo=[];let skipped=0;
+  try{
+    for(const [i,c] of IMP.cars.entries()){
+      let car=carOf($('impCar'+i).value);
+      if(!car){car={id:uid(),name:c.name,fuel:c.fuel,unit:c.unit,tank:c.tank??null,created:Date.now()};await store.put('cars',car,true)}
+      const k=c.unit===car.unit?1:c.unit==='km'?1/KM:KM;
+      for(const x of c.entries){
+        const en={...x,id:uid(),car:car.id,odo:x.odo!=null?+(x.odo*k).toFixed(1):null,created:Date.now(),updated:Date.now()};
+        if(have.has(key(en))){skipped++;continue}have.add(key(en));todo.push(en)}
+    }
+    for(const [n,en] of todo.entries()){if(n%10===0)h.textContent=`Importing ${n+1} of ${todo.length}…`;await store.put('entries',en,true)}
+    if(!S.db)saveLocal();
+    h.textContent=`Imported ${todo.length} entries${skipped?`, skipped ${skipped} already in the log`:''}.`;
+    $('impPrev').hidden=true;$('impFile').value='';IMP=null;render();
+  }catch(err){
+    if(!S.db)saveLocal();render();
+    h.textContent=err?.code==='quota_exceeded'?'Storage is full, so the import stopped part-way. Entries saved so far are kept.':'The import stopped part-way because of a connection problem. Pick the file again: entries already imported are skipped.';
+    e.target.disabled=false;
+  }
+});
+
+/* ---------- standalone (GitHub Pages) ---------- */
+function standalone(){
+  $('storeHint').textContent='Saved on this phone only. Use Download CSV as a backup, and Import to move your log to another phone.';
+  try{navigator.storage?.persist?.()}catch(e){}
+  if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});
+}
+
+/* ---------- toast & dialog ---------- */
+let tt;
+function toast(t,undo){$('toastT').textContent=t;const b=$('toastB');b.hidden=!undo;b.onclick=async()=>{$('toast').hidden=true;await undo();toast('Restored')};$('toast').hidden=false;clearTimeout(tt);tt=setTimeout(()=>$('toast').hidden=true,undo?6000:3000)}
+function ask(t,ok){$('dlgT').textContent=t;const d=$('dlg');$('dlgOk').onclick=()=>{d.close();ok()};$('dlgNo').onclick=()=>d.close();d.showModal()}
+
+/* ---------- connect shared storage ---------- */
+render();go('log');
+sync('');
+(async()=>{
+  const C=window.claude;
+  if(!C?.use){standalone();return}
+  sync('Connecting…');
+  C.use('downloads').then(d=>S.dl=d).catch(()=>{});
+  let db=null;try{db=await C.use('db')}catch(e){}
+  if(!db){sync('');$('storeHint').textContent='Shared storage isn\'t available in this view, so entries are saved on this device only.';return}
+  const localCopy={cars:[...S.cars],entries:[...S.entries]};
+  S.db=db;S.cars=[];S.entries=[];render();
+  const timer=setTimeout(()=>sync('Can\'t reach your saved log yet. Showing what has loaded.'),10000);
+  const got={cars:false,entries:false};
+  const sub=col=>db.collection(col).onSnapshot(snap=>{
+    S[col]=snap.docs.map(d=>({id:d.id,...d.data()}));
+    if(!snap.metadata.fromCache){got[col]=true;if(got.cars&&got.entries){clearTimeout(timer);sync('')}}
+    render();
+  },err=>{clearTimeout(timer);sync(err?.code==='revoked'?'':'Lost the connection to your saved log.')});
+  sub('cars');sub('entries');
+  $('storeHint').textContent='Entries are saved to this page, so everyone you share it with as a Contributor or Editor sees and adds to the same log.';
+  if(localCopy.cars.length||localCopy.entries.length)$('storeHint').textContent+=' '+localCopy.entries.length+' entries saved earlier on this device only are kept there.';
+})();
+}
+</script>
+<script type="module">const h=self.claude?.hot,$=i=>document.getElementById(i),v=e=>/checkbox|radio/.test(e.type)?e.checked:e.value,was={},t={},L=new Promise(r=>addEventListener('DOMContentLoaded',r)).then(()=>document.querySelectorAll('input,textarea,select').forEach(e=>{if(/^[cr]|-o/.test(e.type)||!/[^a-z](file|select-m.*|pass(wd|words?|code|phrase|port)?|pwd|[a-z]*(secret|token)|(api|private)[\W_]*keys?|cc(n.*)?|(credit|debit)?card(n.*)?|cv[vc]|security[\W_]*(code|num.*)|ssn|iban|pin(code)?|t?otp|(account|routing)[\W_]*n(um(ber)?|o)|one-time)[^a-z]/i.test(['',e.type,e.id,e.name,e.autocomplete,e.ariaLabel,e.placeholder,e.labels?.[0]?.textContent,''].join().replace(/[A-Z]+/g,c=>' '+c)))was[e.id]=v(e)}));let n=0;for(const x of['keydown','pointerdown'])addEventListener(x,e=>e.isTrusted&&(n=0),true);addEventListener('input',e=>{t[e.target.id]=1;h?.snapshot(()=>({_:Object.keys(t).filter(i=>i in was&&$(i)).map(i=>[i,was[i],v($(i))]),n:n+1}))},true);h?.ready(async d=>{await L;if((n=d.n|0)<9)d._?.forEach(([i,a,b])=>{const e=$(i),c=e&&v(e);if(e&&was[i]===a&&c!==b)if(b===!!b)e.click();else if(e.value=b,e.value!==b)e.value=c;else for(const x of['input','change'])e.dispatchEvent(new Event(x,{bubbles:true}))})})</script>
+</body>
+</html>
