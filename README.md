@@ -5,7 +5,7 @@ A simple fuel and car-cost tracker that runs in your phone's browser. There are 
 - Log refuels: date, odometer, litres, price per litre and total. Fill in any two of the last three and it works out the third.
 - Save the fuel station's name and GPS position. Stations you've used before are suggested by name and by distance.
 - Log other costs: service, MOT, tyres, insurance, road tax, parking and more.
-- Track several cars, in miles (mpg) or kilometres (l/100 km).
+- Track several cars. Prices are in rand (R), distances in km and fuel economy in litres per 100 km. Fuelio backups in miles are converted to km.
 - See stats: spending per month, fuel economy trend, cost per mile and your most-used stations.
 - Import a Fuelio CSV backup, or a CSV exported from this app.
 - Export everything as CSV.
